@@ -39,7 +39,7 @@ jobs:
       - name: Build web
         run: >-
           flutter build web --release
-          --base-href /inv-management/
+          --base-href /Roll-N-Box/
           --dart-define=SUPABASE_URL=${{ vars.SUPABASE_URL }}
           --dart-define=SUPABASE_PUBLISHABLE_KEY=${{ vars.SUPABASE_PUBLISHABLE_KEY }}
 
