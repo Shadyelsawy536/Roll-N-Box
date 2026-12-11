@@ -99,4 +99,4 @@ begin
 end;
 $$;
 revoke all on function public.post_sales_invoice_with_shipping(uuid,uuid,timestamptz,date,text,jsonb,numeric,uuid,text,numeric) from public,anon;
-grant execute on function public.post_sales_invoice(uuid,uuid,timestamptz,date,text,jsonb,numeric,uuid,text) to authenticated;
+grant execute on function public.post_sales_invoice_with_shipping(uuid,uuid,timestamptz,date,text,jsonb,numeric,uuid,text,numeric) to authenticated;
