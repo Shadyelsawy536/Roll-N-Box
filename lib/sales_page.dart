@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'money_format.dart';
+import 'sales_invoice_pdf.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SalesPage extends StatefulWidget {
@@ -33,7 +34,7 @@ class _SalesPageState extends State<SalesPage> {
         db.from('customers').select('id,name').eq('is_active', true).order('name'),
         db.from('warehouses').select('id,name,is_default').eq('is_active', true).order('name'),
         db.from('cashboxes').select('id,name,is_default').eq('is_active', true).order('name'),
-        db.from('sales_invoices').select('id,invoice_number,invoice_date,total,shipping_amount,paid_total,payment_status,customers(name),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
+        db.from('sales_invoices').select('id,invoice_number,invoice_date,subtotal,total,shipping_amount,paid_total,payment_status,customers(name,phone,address),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
       ]);
       if (!mounted) return;
       setState(() {
@@ -213,7 +214,19 @@ class _SalesPageState extends State<SalesPage> {
                 style: TextStyle(fontSize: 12)),
             ],
           ))),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق'))],
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  await printSalesInvoice(invoice: {...invoice, 'customer': invoice['customers']}, lines: lines);
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت طباعة الفاتورة: $e')));
+                }
+              },
+              icon: const Icon(Icons.print_outlined), child: const Text('طباعة PDF'),
+            ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
         ),
       ));
     } catch (e) {
