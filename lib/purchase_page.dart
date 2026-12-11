@@ -31,7 +31,7 @@ class _PurchasePageState extends State<PurchasePage> {
         db.from('products').select('id,name,cost_price,internal_code').eq('is_active', true).order('name'),
         db.from('suppliers').select('id,name').eq('is_active', true).order('name'),
         db.from('warehouses').select('id,name,is_default').eq('is_active', true).order('name'),
-        db.from('purchase_invoices').select('id,invoice_number,invoice_date,total,status,payment_status,payment_method,paid_total,supplier_invoice_number,suppliers(name),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
+        db.from('purchase_invoices').select('id,invoice_number,invoice_date,due_date,notes,warehouse_id,supplier_id,total,status,payment_status,payment_method,paid_total,supplier_invoice_number,suppliers(name),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
         db.from('cashboxes').select('id,name,is_default').eq('is_active', true).order('is_default', ascending: false).order('name'),
       ]);
       if (!mounted) return;
@@ -75,6 +75,106 @@ class _PurchasePageState extends State<PurchasePage> {
       await load();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إلغاء الفاتورة: $e')));
+    }
+  }
+
+
+  Future<void> editInvoice(Map<String, dynamic> invoice) async {
+    if (invoice['payment_status'] != 'unpaid' || invoice['payment_method'] != 'credit') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('التعديل متاح حاليًا لفواتير المشتريات الآجلة غير المسددة فقط.')));
+      return;
+    }
+    try {
+      final raw = await db.from('purchase_invoice_items')
+          .select('product_id,quantity,unit_cost,discount_amount,tax_amount,products(name)')
+          .eq('invoice_id', invoice['id']);
+      final draft = List<Map<String, dynamic>>.from(raw.map((row) => {
+        'product_id': row['product_id'].toString(),
+        'name': ((row['products'] as Map?)?['name'] ?? 'صنف').toString(),
+        'quantity': (row['quantity'] as num).toDouble(),
+        'unit_cost': (row['unit_cost'] as num).toDouble(),
+        'discount_amount': (row['discount_amount'] as num).toDouble(),
+        'tax_amount': (row['tax_amount'] as num).toDouble(),
+      }));
+      String? selectedWarehouse = invoice['warehouse_id']?.toString();
+      String? selectedSupplier = invoice['supplier_id']?.toString();
+      final supplierInvoiceCtrl = TextEditingController(text: invoice['supplier_invoice_number']?.toString() ?? '');
+      final notesCtrl = TextEditingController(text: invoice['notes']?.toString() ?? '');
+      final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('تعديل فاتورة المشتريات #${invoice['invoice_number']}'),
+          content: SizedBox(width: 620, child: SingleChildScrollView(child: Column(
+            mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              DropdownButtonFormField<String>(value: selectedWarehouse, isExpanded: true, decoration: const InputDecoration(labelText: 'المخزن'),
+                items: warehouses.map((w) => DropdownMenuItem(value: w['id'].toString(), child: Text(w['name'].toString()))).toList(),
+                onChanged: (v) => setDialog(() => selectedWarehouse = v)),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(value: selectedSupplier, isExpanded: true, decoration: const InputDecoration(labelText: 'المورد'),
+                items: suppliers.map((s) => DropdownMenuItem(value: s['id'].toString(), child: Text(s['name'].toString()))).toList(),
+                onChanged: (v) => setDialog(() => selectedSupplier = v)),
+              const SizedBox(height: 8),
+              TextField(controller: supplierInvoiceCtrl, decoration: const InputDecoration(labelText: 'رقم فاتورة المورد')),
+              const SizedBox(height: 8),
+              TextField(controller: notesCtrl, decoration: const InputDecoration(labelText: 'ملاحظات')),
+              const Divider(height: 24),
+              ...draft.asMap().entries.map((entry) {
+                final index = entry.key, line = entry.value;
+                return Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
+                  DropdownButtonFormField<String>(value: line['product_id'] as String, isExpanded: true, decoration: const InputDecoration(labelText: 'الصنف'),
+                    items: products.map((p) => DropdownMenuItem(value: p['id'].toString(), child: Text(p['name'].toString(), overflow: TextOverflow.ellipsis))).toList(),
+                    onChanged: (v) => setDialog(() { if (v != null) { line['product_id'] = v; line['name'] = products.firstWhere((p) => p['id'].toString() == v)['name']; } })),
+                  Row(children: [
+                    Expanded(child: TextFormField(key: ValueKey('pq$index'), initialValue: line['quantity'].toString(), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الكمية'),
+                      onChanged: (v) => line['quantity'] = double.tryParse(v) ?? 0)),
+                    const SizedBox(width: 8),
+                    Expanded(child: TextFormField(key: ValueKey('pc$index'), initialValue: line['unit_cost'].toString(), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'تكلفة الوحدة'),
+                      onChanged: (v) => line['unit_cost'] = double.tryParse(v) ?? -1)),
+                    IconButton(tooltip: 'حذف الصنف', onPressed: () => setDialog(() => draft.removeAt(index)), icon: const Icon(Icons.delete_outline, color: Colors.red)),
+                  ]),
+                ])));
+              }),
+              OutlinedButton.icon(onPressed: products.isEmpty ? null : () => setDialog(() => draft.add({
+                'product_id': products.first['id'].toString(), 'name': products.first['name'].toString(),
+                'quantity': 1.0, 'unit_cost': (products.first['cost_price'] as num?)?.toDouble() ?? 0.0,
+                'discount_amount': 0.0, 'tax_amount': 0.0,
+              })), icon: const Icon(Icons.add), label: const Text('إضافة صنف')),
+              const SizedBox(height: 6),
+              const Text('سيتم الاحتفاظ برقم الفاتورة. التعديل متاح للفواتير الآجلة غير المسددة فقط.', style: TextStyle(fontSize: 12)),
+            ],
+          ))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton(onPressed: () async {
+              if (selectedWarehouse == null || selectedSupplier == null || draft.isEmpty ||
+                  draft.any((x) => (x['quantity'] as num) <= 0 || (x['unit_cost'] as num) < 0)) {
+                ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('راجع بيانات المورد والأصناف')));
+                return;
+              }
+              try {
+                await db.rpc('update_unpaid_purchase_invoice', params: {
+                  'p_invoice_id': invoice['id'], 'p_warehouse_id': selectedWarehouse,
+                  'p_supplier_id': selectedSupplier, 'p_supplier_invoice_number': supplierInvoiceCtrl.text.trim(),
+                  'p_invoice_date': invoice['invoice_date'], 'p_due_date': invoice['due_date'],
+                  'p_notes': notesCtrl.text.trim(),
+                  'p_items': draft.map((x) => {'product_id': x['product_id'], 'quantity': x['quantity'],
+                    'unit_cost': x['unit_cost'], 'discount_amount': x['discount_amount'], 'tax_amount': x['tax_amount']}).toList(),
+                });
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              } catch (e) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('تعذر تعديل الفاتورة: $e')));
+              }
+            }, child: const Text('حفظ التعديلات')),
+          ],
+        ),
+      )));
+      supplierInvoiceCtrl.dispose(); notesCtrl.dispose();
+      if (saved == true && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم تعديل الفاتورة مع الاحتفاظ برقمها')));
+        await load();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر فتح التعديل: $e')));
     }
   }
 
@@ -176,6 +276,7 @@ class _PurchasePageState extends State<PurchasePage> {
           Text(paymentMethods[i['payment_method']?.toString()] ?? 'غير محدد', style: const TextStyle(fontSize: 12)),
           Text(i['payment_status'] == 'paid' ? 'مدفوعة' : i['payment_status'] == 'partial' ? 'مدفوعة جزئيًا' : 'مستحقات', style: TextStyle(fontSize: 12, color: i['payment_status'] == 'paid' ? Colors.green : Colors.orange)),
         ]),
+        if (i['payment_status'] == 'unpaid' && i['payment_method'] == 'credit') IconButton(tooltip: 'تعديل الفاتورة', onPressed: () => editInvoice(i), icon: const Icon(Icons.edit_outlined)),
         IconButton(tooltip: 'إلغاء الفاتورة', onPressed: () => voidInvoice(i), icon: const Icon(Icons.delete_outline, color: Colors.red)),
       ]),
     ))),
