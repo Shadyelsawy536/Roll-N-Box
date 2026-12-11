@@ -124,6 +124,33 @@ class _SalesPageState extends State<SalesPage> {
   }
 
 
+
+  Future<void> voidInvoice(Map<String, dynamic> invoice) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إلغاء فاتورة المبيعات'),
+          content: Text('سيتم عكس حركة المخزون والتحصيل المرتبط بالفاتورة رقم ${invoice['invoice_number']} مع الاحتفاظ بسجلها. هل تريد المتابعة؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+            FilledButton.tonal(onPressed: () => Navigator.pop(ctx, true), child: const Text('إلغاء الفاتورة')),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      await db.rpc('void_sales_invoice', params: {'p_invoice_id': invoice['id']});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إلغاء الفاتورة وعكس أثرها')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إلغاء الفاتورة: $e')));
+    }
+  }
+
   Future<void> showInvoiceDetails(Map<String, dynamic> invoice) async {
     try {
       final invoiceId = invoice['id'].toString();
