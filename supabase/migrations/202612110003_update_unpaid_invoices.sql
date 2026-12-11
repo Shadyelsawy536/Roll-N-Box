@@ -132,7 +132,7 @@ begin
     perform pg_advisory_xact_lock(hashtextextended(v_owner::text||':'||p_warehouse_id::text||':'||v_product_id::text,0));
     select coalesce(sum(quantity_delta),0) into v_available from public.stock_movements where owner_id=v_owner and product_id=v_product_id and warehouse_id=p_warehouse_id;
     select coalesce(sum((x->>'quantity')::numeric),0) into v_requested from jsonb_array_elements(p_items) x where x->>'product_id'=v_product_id::text;
-    if v_available+v_requested < v_requested then raise exception 'Invalid stock balance for product %',v_product_id; end if;
+    if v_available < 0 then raise exception 'Cannot edit this invoice because stock was already consumed for product %',v_product_id; end if;
   end loop;
 
   delete from public.purchase_invoice_items where owner_id=v_owner and invoice_id=p_invoice_id;
