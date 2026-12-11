@@ -28,9 +28,8 @@ begin
 
   -- Reverse the net stock effect of every previous version, preserving an auditable movement trail.
   insert into public.stock_movements(owner_id,product_id,warehouse_id,movement_type,quantity_delta,unit_cost,reference_type,reference_id,notes)
-  select v_owner,product_id,warehouse_id,'adjustment',-sum(quantity_delta),max(unit_cost),'sales_invoice',p_invoice_id,'Edit reversal for sales invoice #'||v_invoice.invoice_number
-  from public.stock_movements where owner_id=v_owner and reference_type='sales_invoice' and reference_id=p_invoice_id
-  group by product_id,warehouse_id having sum(quantity_delta) <> 0;
+  select owner_id,product_id,warehouse_id,'adjustment',-quantity_delta,unit_cost,'sales_invoice',p_invoice_id,'Edit reversal for sales invoice #'||v_invoice.invoice_number
+  from public.stock_movements where owner_id=v_owner and reference_type='sales_invoice' and reference_id=p_invoice_id;
 
   for v_item in select value from jsonb_array_elements(p_items) loop
     begin
@@ -108,9 +107,8 @@ begin
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Invoice requires items'; end if;
 
   insert into public.stock_movements(owner_id,product_id,warehouse_id,movement_type,quantity_delta,unit_cost,reference_type,reference_id,notes)
-  select v_owner,product_id,warehouse_id,'adjustment',-sum(quantity_delta),max(unit_cost),'purchase_invoice',p_invoice_id,'Edit reversal for purchase invoice #'||v_invoice.invoice_number
-  from public.stock_movements where owner_id=v_owner and reference_type='purchase_invoice' and reference_id=p_invoice_id
-  group by product_id,warehouse_id having sum(quantity_delta) <> 0;
+  select owner_id,product_id,warehouse_id,'adjustment',-quantity_delta,unit_cost,'purchase_invoice',p_invoice_id,'Edit reversal for purchase invoice #'||v_invoice.invoice_number
+  from public.stock_movements where owner_id=v_owner and reference_type='purchase_invoice' and reference_id=p_invoice_id;
 
   for v_item in select value from jsonb_array_elements(p_items) loop
     begin
