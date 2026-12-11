@@ -6,7 +6,7 @@ create or replace function public.update_unpaid_sales_invoice(
 ) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
-  v_owner uuid := auth.uid(); v_invoice public.sales_invoices%rowtype;
+  v_owner uuid := private.current_workspace_owner_id(); v_invoice public.sales_invoices%rowtype;
   v_item jsonb; v_product_id uuid; v_qty numeric(14,3); v_price numeric(14,2);
   v_cost numeric(14,2); v_discount numeric(14,2); v_tax numeric(14,2);
   v_line numeric(14,2); v_subtotal numeric(14,2):=0; v_discounts numeric(14,2):=0;
@@ -75,7 +75,7 @@ begin
     end if;
   end loop;
   insert into public.audit_logs(owner_id,actor_id,action,entity_type,entity_id,summary,metadata)
-  values(v_owner,v_owner,'update','sales_invoice',p_invoice_id::text,'Updated sales invoice #'||v_invoice.invoice_number,jsonb_build_object('total',v_total,'shipping_amount',v_shipping));
+  values(v_owner,auth.uid(),'update','sales_invoice',p_invoice_id::text,'Updated sales invoice #'||v_invoice.invoice_number,jsonb_build_object('total',v_total,'shipping_amount',v_shipping));
   return jsonb_build_object('invoice_id',p_invoice_id,'invoice_number',v_invoice.invoice_number,'total',v_total,'shipping_amount',v_shipping);
 end;
 $$;
@@ -87,7 +87,7 @@ create or replace function public.update_unpaid_purchase_invoice(
 ) returns jsonb
 language plpgsql security invoker set search_path = '' as $$
 declare
-  v_owner uuid := auth.uid(); v_invoice public.purchase_invoices%rowtype;
+  v_owner uuid := private.current_workspace_owner_id(); v_invoice public.purchase_invoices%rowtype;
   v_item jsonb; v_product_id uuid; v_qty numeric(14,3); v_cost numeric(14,2);
   v_discount numeric(14,2); v_tax numeric(14,2); v_line numeric(14,2);
   v_subtotal numeric(14,2):=0; v_discounts numeric(14,2):=0; v_taxes numeric(14,2):=0;
@@ -167,7 +167,7 @@ begin
     values(v_owner,v_product_id,p_warehouse_id,'purchase',v_qty,v_cost,'purchase_invoice',p_invoice_id,'Updated purchase invoice #'||v_invoice.invoice_number);
   end loop;
   insert into public.audit_logs(owner_id,actor_id,action,entity_type,entity_id,summary,metadata)
-  values(v_owner,v_owner,'update','purchase_invoice',p_invoice_id::text,'Updated purchase invoice #'||v_invoice.invoice_number,jsonb_build_object('total',v_total));
+  values(v_owner,auth.uid(),'update','purchase_invoice',p_invoice_id::text,'Updated purchase invoice #'||v_invoice.invoice_number,jsonb_build_object('total',v_total));
   return jsonb_build_object('invoice_id',p_invoice_id,'invoice_number',v_invoice.invoice_number,'total',v_total);
 end;
 $$;
