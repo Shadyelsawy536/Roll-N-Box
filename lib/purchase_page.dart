@@ -31,7 +31,7 @@ class _PurchasePageState extends State<PurchasePage> {
         db.from('products').select('id,name,cost_price,internal_code').eq('is_active', true).order('name'),
         db.from('suppliers').select('id,name').eq('is_active', true).order('name'),
         db.from('warehouses').select('id,name,is_default').eq('is_active', true).order('name'),
-        db.from('purchase_invoices').select('id,invoice_number,invoice_date,total,status,payment_status,payment_method,paid_total,supplier_invoice_number,suppliers(name),warehouses(name)').order('created_at', ascending: false).limit(30),
+        db.from('purchase_invoices').select('id,invoice_number,invoice_date,total,status,payment_status,payment_method,paid_total,supplier_invoice_number,suppliers(name),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
         db.from('cashboxes').select('id,name,is_default').eq('is_active', true).order('is_default', ascending: false).order('name'),
       ]);
       if (!mounted) return;
@@ -50,6 +50,33 @@ class _PurchasePageState extends State<PurchasePage> {
 
   double get total => items.fold(0, (sum, item) => sum + (item['quantity'] as double) * (item['unit_cost'] as double) - (item['discount_amount'] as double) + (item['tax_amount'] as double));
   String money(num value) => '${formatMoney(value)} ج.م';
+
+
+  Future<void> voidInvoice(Map<String, dynamic> invoice) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إلغاء فاتورة المشتريات'),
+          content: Text('سيتم عكس حركة المخزون والدفع المرتبط بالفاتورة رقم ${invoice['invoice_number']} مع الاحتفاظ بسجلها. هل تريد المتابعة؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('رجوع')),
+            FilledButton.tonal(onPressed: () => Navigator.pop(ctx, true), child: const Text('إلغاء الفاتورة')),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    try {
+      await db.rpc('void_purchase_invoice', params: {'p_invoice_id': invoice['id']});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إلغاء الفاتورة وعكس أثرها')));
+      await load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر إلغاء الفاتورة: $e')));
+    }
+  }
 
   Future<void> addItem() async {
     if (products.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف صنفًا أولاً من شاشة الأصناف'))); return; }
@@ -139,6 +166,18 @@ class _PurchasePageState extends State<PurchasePage> {
     Text('آخر فواتير المشتريات', style: Theme.of(context).textTheme.titleLarge),
     const SizedBox(height: 8),
     if (invoices.isEmpty && !loading) const Text('لا توجد فواتير مشتريات حتى الآن.')
-    else ...invoices.map((i) => Card(child: ListTile(leading: const Icon(Icons.receipt_long_outlined), title: Text('فاتورة رقم ${i['invoice_number']}'), subtitle: Text('${(i['suppliers'] as Map?)?['name'] ?? 'بدون مورد'} • ${(i['warehouses'] as Map?)?['name'] ?? ''}'), trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [Text(money((i['total'] as num?) ?? 0)), Text(paymentMethods[i['payment_method']?.toString()] ?? 'غير محدد', style: const TextStyle(fontSize: 12)), Text(i['payment_status'] == 'paid' ? 'مدفوعة' : i['payment_status'] == 'partial' ? 'مدفوعة جزئيًا' : 'مستحقات', style: TextStyle(fontSize: 12, color: i['payment_status'] == 'paid' ? Colors.green : Colors.orange))])))),
+    else ...invoices.map((i) => Card(child: ListTile(
+      leading: const Icon(Icons.receipt_long_outlined),
+      title: Text('فاتورة رقم ${i['invoice_number']}'),
+      subtitle: Text('${(i['suppliers'] as Map?)?['name'] ?? 'بدون مورد'} • ${(i['warehouses'] as Map?)?['name'] ?? ''}'),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(money((i['total'] as num?) ?? 0)),
+          Text(paymentMethods[i['payment_method']?.toString()] ?? 'غير محدد', style: const TextStyle(fontSize: 12)),
+          Text(i['payment_status'] == 'paid' ? 'مدفوعة' : i['payment_status'] == 'partial' ? 'مدفوعة جزئيًا' : 'مستحقات', style: TextStyle(fontSize: 12, color: i['payment_status'] == 'paid' ? Colors.green : Colors.orange)),
+        ]),
+        IconButton(tooltip: 'إلغاء الفاتورة', onPressed: () => voidInvoice(i), icon: const Icon(Icons.delete_outline, color: Colors.red)),
+      ]),
+    ))),
   ]));
 }
