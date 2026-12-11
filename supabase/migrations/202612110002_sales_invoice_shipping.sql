@@ -16,7 +16,7 @@ create or replace function public.post_sales_invoice_with_shipping(
 )
 returns jsonb language plpgsql security invoker set search_path = '' as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := private.current_workspace_owner_id();
   v_invoice_id uuid;
   v_invoice_number bigint;
   v_item jsonb;
