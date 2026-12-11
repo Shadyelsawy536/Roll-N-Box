@@ -16,7 +16,8 @@ Future<void> printSalesInvoice({required Map<String, dynamic> invoice, required 
   final dateValue = DateTime.tryParse(invoice['invoice_date']?.toString() ?? '');
   final date = dateValue == null ? '-' : DateFormat('dd/MM/yyyy').format(dateValue.toLocal());
   final customer = invoice['customer'] as Map<String, dynamic>? ?? {};
-  final subtotal = n(invoice['subtotal']), shipping = n(invoice['shipping_amount']), total = n(invoice['total']);
+  final subtotal = n(invoice['subtotal']) - n(invoice['discount_total']) + n(invoice['tax_total']);
+  final shipping = n(invoice['shipping_amount']), total = n(invoice['total']);
   final blue = PdfColor.fromHex('#173B68'), orange = PdfColor.fromHex('#E28B35'), pale = PdfColor.fromHex('#F2F5F9'), dark = PdfColor.fromHex('#4A4A4A');
   pdf.addPage(pw.MultiPage(
     pageFormat: PdfPageFormat.a4, margin: const pw.EdgeInsets.fromLTRB(30, 28, 30, 30),
