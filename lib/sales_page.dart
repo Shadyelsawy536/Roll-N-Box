@@ -34,7 +34,7 @@ class _SalesPageState extends State<SalesPage> {
         db.from('customers').select('id,name').eq('is_active', true).order('name'),
         db.from('warehouses').select('id,name,is_default').eq('is_active', true).order('name'),
         db.from('cashboxes').select('id,name,is_default').eq('is_active', true).order('name'),
-        db.from('sales_invoices').select('id,invoice_number,invoice_date,due_date,notes,customer_id,warehouse_id,subtotal,total,shipping_amount,paid_total,payment_status,customers(name,phone,address),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
+        db.from('sales_invoices').select('id,invoice_number,invoice_date,due_date,notes,customer_id,warehouse_id,subtotal,discount_total,tax_total,total,shipping_amount,paid_total,payment_status,customers(name,phone,address),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
       ]);
       if (!mounted) return;
       setState(() {
