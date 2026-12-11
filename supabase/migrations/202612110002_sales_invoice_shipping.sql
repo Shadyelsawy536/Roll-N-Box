@@ -43,7 +43,7 @@ begin
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Invoice requires items'; end if;
   if v_paid < 0 then raise exception 'Paid amount cannot be negative'; end if;
   if v_shipping < 0 then raise exception 'Shipping amount cannot be negative'; end if;
-  if p_payment_method is null or p_payment_method not in ('cash','card','bank_transfer','cheque','other') then raise exception 'Invalid payment method'; end if;
+  if p_payment_method is null or p_payment_method not in ('cash','card','bank_transfer','cheque','other','credit','instapay','wallet') then raise exception 'Invalid payment method'; end if;
   if v_paid > 0 and (p_cashbox_id is null or not exists(select 1 from public.cashboxes where id=p_cashbox_id and owner_id=v_owner and is_active)) then raise exception 'Select an active cashbox for the payment'; end if;
 
   for v_item in select value from jsonb_array_elements(p_items) loop
