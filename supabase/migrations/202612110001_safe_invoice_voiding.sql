@@ -8,7 +8,7 @@ security invoker
 set search_path = ''
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := private.current_workspace_owner_id();
   v_invoice public.sales_invoices%rowtype;
   v_tx_count integer;
   v_stock_count integer;
@@ -56,7 +56,7 @@ begin
   where id=p_invoice_id and owner_id=v_owner;
 
   insert into public.audit_logs(owner_id,actor_id,action,entity_type,entity_id,summary,metadata)
-  values(v_owner,v_owner,'void','sales_invoice',p_invoice_id::text,
+  values(v_owner,auth.uid(),'void','sales_invoice',p_invoice_id::text,
          'Voided sales invoice #'||v_invoice.invoice_number::text,
          jsonb_build_object('invoice_number',v_invoice.invoice_number,'total',v_invoice.total));
 
@@ -71,7 +71,7 @@ security invoker
 set search_path = ''
 as $$
 declare
-  v_owner uuid := auth.uid();
+  v_owner uuid := private.current_workspace_owner_id();
   v_invoice public.purchase_invoices%rowtype;
   v_tx_count integer;
   v_stock_count integer;
@@ -138,7 +138,7 @@ begin
   where id=p_invoice_id and owner_id=v_owner;
 
   insert into public.audit_logs(owner_id,actor_id,action,entity_type,entity_id,summary,metadata)
-  values(v_owner,v_owner,'void','purchase_invoice',p_invoice_id::text,
+  values(v_owner,auth.uid(),'void','purchase_invoice',p_invoice_id::text,
          'Voided purchase invoice #'||v_invoice.invoice_number::text,
          jsonb_build_object('invoice_number',v_invoice.invoice_number,'total',v_invoice.total));
 
