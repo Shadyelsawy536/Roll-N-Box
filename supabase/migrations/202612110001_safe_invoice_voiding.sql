@@ -106,15 +106,18 @@ begin
     -- Do not let a purchase cancellation drive stock below zero.
     if exists (
       select 1
-      from public.stock_movements original
-      where original.owner_id=v_owner and original.reference_type='purchase_invoice'
-        and original.reference_id=p_invoice_id
-        and (
-          select coalesce(sum(sm.quantity_delta),0)
-          from public.stock_movements sm
-          where sm.owner_id=v_owner and sm.product_id=original.product_id
-            and sm.warehouse_id=original.warehouse_id
-        ) < original.quantity_delta
+      from (
+        select product_id, warehouse_id, sum(quantity_delta) as invoice_quantity
+        from public.stock_movements
+        where owner_id=v_owner and reference_type='purchase_invoice' and reference_id=p_invoice_id
+        group by product_id, warehouse_id
+      ) original
+      where (
+        select coalesce(sum(sm.quantity_delta),0)
+        from public.stock_movements sm
+        where sm.owner_id=v_owner and sm.product_id=original.product_id
+          and sm.warehouse_id=original.warehouse_id
+      ) < original.invoice_quantity
     ) then
       raise exception 'Cannot void this purchase invoice because some purchased stock has already been consumed or returned';
     end if;
