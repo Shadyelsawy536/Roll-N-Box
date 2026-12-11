@@ -15,6 +15,7 @@ class _SalesPageState extends State<SalesPage> {
   String? warehouseId, customerId, cashboxId;
   String paymentMethod = 'cash';
   final paid = TextEditingController(text: '0');
+  final shipping = TextEditingController(text: '0');
   final notes = TextEditingController();
   bool loading = true, saving = false;
   String? error;
@@ -22,7 +23,7 @@ class _SalesPageState extends State<SalesPage> {
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { paid.dispose(); notes.dispose(); super.dispose(); }
+  void dispose() { paid.dispose(); shipping.dispose(); notes.dispose(); super.dispose(); }
 
   Future<void> load() async {
     setState(() { loading = true; error = null; });
@@ -32,7 +33,7 @@ class _SalesPageState extends State<SalesPage> {
         db.from('customers').select('id,name').eq('is_active', true).order('name'),
         db.from('warehouses').select('id,name,is_default').eq('is_active', true).order('name'),
         db.from('cashboxes').select('id,name,is_default').eq('is_active', true).order('name'),
-        db.from('sales_invoices').select('id,invoice_number,invoice_date,total,paid_total,payment_status,customers(name),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
+        db.from('sales_invoices').select('id,invoice_number,invoice_date,total,shipping_amount,paid_total,payment_status,customers(name),warehouses(name)').eq('status', 'posted').order('created_at', ascending: false).limit(30),
       ]);
       if (!mounted) return;
       setState(() {
@@ -48,7 +49,9 @@ class _SalesPageState extends State<SalesPage> {
     finally { if (mounted) setState(() => loading = false); }
   }
 
-  double get total => items.fold(0, (s, i) => s + (i['quantity'] as double) * (i['unit_price'] as double) - (i['discount_amount'] as double) + (i['tax_amount'] as double));
+  double get shippingAmount => double.tryParse(shipping.text.trim()) ?? 0;
+  double get itemsTotal => items.fold(0, (s, i) => s + (i['quantity'] as double) * (i['unit_price'] as double) - (i['discount_amount'] as double) + (i['tax_amount'] as double));
+  double get total => itemsTotal + shippingAmount;
   double get paidAmount => double.tryParse(paid.text.trim()) ?? 0;
   String money(num value) => '${formatMoney(value)} ج.م';
 
@@ -101,21 +104,21 @@ class _SalesPageState extends State<SalesPage> {
     if (warehouseId == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أنشئ مخزنًا أولًا من الإعدادات'))); return; }
     if (items.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف صنفًا واحدًا على الأقل'))); return; }
     final amount = paidAmount;
-    if (double.tryParse(paid.text.trim()) == null || amount < 0 || amount > total || (paymentMethod == 'credit' && amount > 0)) {
+    if (double.tryParse(shipping.text.trim()) == null || shippingAmount < 0 || double.tryParse(paid.text.trim()) == null || amount < 0 || amount > total || (paymentMethod == 'credit' && amount > 0)) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ التحصيل يجب أن يكون بين صفر وإجمالي الفاتورة'))); return;
     }
     if (amount > 0 && cashboxId == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أنشئ خزينة من الإعدادات قبل تسجيل التحصيل'))); return; }
     setState(() => saving = true);
     try {
-      final res = await db.rpc('post_sales_invoice', params: {
+      final res = await db.rpc('post_sales_invoice_with_shipping', params: {
         'p_warehouse_id': warehouseId, 'p_customer_id': customerId,
         'p_invoice_date': DateTime.now().toUtc().toIso8601String(), 'p_due_date': null,
         'p_notes': notes.text.trim().isEmpty ? null : notes.text.trim(),
         'p_items': items.map((i) => {'product_id': i['product_id'], 'quantity': i['quantity'], 'unit_price': i['unit_price'], 'discount_amount': i['discount_amount'], 'tax_amount': i['tax_amount']}).toList(),
-        'p_paid_amount': amount, 'p_cashbox_id': amount > 0 ? cashboxId : null, 'p_payment_method': paymentMethod,
+        'p_paid_amount': amount, 'p_cashbox_id': amount > 0 ? cashboxId : null, 'p_payment_method': paymentMethod, 'p_shipping_amount': shippingAmount,
       });
       if (!mounted) return;
-      setState(() { items.clear(); notes.clear(); paid.text = '0'; });
+      setState(() { items.clear(); notes.clear(); paid.text = '0'; shipping.text = '0'; });
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم ترحيل فاتورة رقم ${res['invoice_number']} بإجمالي ${money(res['total'] as num)}')));
       await load();
     } catch (e) {
@@ -231,6 +234,8 @@ class _SalesPageState extends State<SalesPage> {
       DropdownButtonFormField<String>(value: customerId, isExpanded: true, decoration: const InputDecoration(labelText: 'العميل (اختياري)'), items: [const DropdownMenuItem<String>(value: null, child: Text('بيع نقدي بدون تحديد عميل')), ...customers.map((c) => DropdownMenuItem(value: c['id'].toString(), child: Text(c['name'].toString())))], onChanged: (v) => setState(() => customerId = v)),
       const SizedBox(height: 10),
       TextField(controller: notes, decoration: const InputDecoration(labelText: 'ملاحظات')),
+      const SizedBox(height: 10),
+      TextField(controller: shipping, onChanged: (_) => setState(() { if (paidAmount > total) paid.text = total.toStringAsFixed(2); }), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'مبلغ الشحن', helperText: 'يضاف للمبلغ المطلوب من العميل ولا يدخل في حساب الربح')),
       const SizedBox(height: 12),
       OutlinedButton.icon(onPressed: addItem, icon: const Icon(Icons.add), label: const Text('إضافة صنف')),
       if (items.isNotEmpty) ...[
@@ -244,7 +249,7 @@ class _SalesPageState extends State<SalesPage> {
           ]),
         )),
         const Divider(),
-        Align(alignment: Alignment.centerLeft, child: Text('الإجمالي: ${money(total)}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold))),
+        Align(alignment: Alignment.centerLeft, child: Text('إجمالي الأصناف: ${money(itemsTotal)} • الشحن: ${money(shippingAmount)} • المطلوب: ${money(total)}', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold))),
       ],
       const SizedBox(height: 12),
       TextField(controller: paid, onChanged: (_) => setState(() {}), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'المبلغ المحصّل الآن', helperText: 'صفر يعني أن الفاتورة آجلة بالكامل')),
