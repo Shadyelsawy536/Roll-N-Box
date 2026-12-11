@@ -106,6 +106,23 @@ begin
   if p_supplier_id is null or not exists(select 1 from public.suppliers where id=p_supplier_id and owner_id=v_owner and is_active) then raise exception 'Select a valid supplier for a credit invoice'; end if;
   if p_items is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then raise exception 'Invoice requires items'; end if;
 
+  if exists (
+    select 1
+    from (
+      select product_id,warehouse_id,sum(quantity_delta) as invoice_quantity
+      from public.stock_movements
+      where owner_id=v_owner and reference_type='purchase_invoice' and reference_id=p_invoice_id
+      group by product_id,warehouse_id
+    ) original
+    where (
+      select coalesce(sum(sm.quantity_delta),0)
+      from public.stock_movements sm
+      where sm.owner_id=v_owner and sm.product_id=original.product_id and sm.warehouse_id=original.warehouse_id
+    ) - original.invoice_quantity < 0
+  ) then
+    raise exception 'Cannot edit this invoice because some purchased stock has already been consumed';
+  end if;
+
   insert into public.stock_movements(owner_id,product_id,warehouse_id,movement_type,quantity_delta,unit_cost,reference_type,reference_id,notes)
   select owner_id,product_id,warehouse_id,'adjustment',-quantity_delta,unit_cost,'purchase_invoice',p_invoice_id,'Edit reversal for purchase invoice #'||v_invoice.invoice_number
   from public.stock_movements where owner_id=v_owner and reference_type='purchase_invoice' and reference_id=p_invoice_id;
