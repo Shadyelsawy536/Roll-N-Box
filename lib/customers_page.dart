@@ -29,7 +29,7 @@ class _CustomersPageState extends State<CustomersPage> {
     setState(() { loading = true; error = null; });
     try {
       final term = search.text.trim().replaceAll(',', ' ').replaceAll('(', '').replaceAll(')', '');
-      var query = db.from('customers').select('id,name,phone,email,opening_balance,is_active,created_at');
+      var query = db.from('customers').select('id,name,phone,email,address,opening_balance,is_active,created_at');
       if (term.isNotEmpty) query = query.or('name.ilike.%$term%,phone.ilike.%$term%,email.ilike.%$term%');
       final data = await query.order('created_at', ascending: false).range(page * pageSize, page * pageSize + pageSize);
       if (mounted) {
@@ -41,27 +41,37 @@ class _CustomersPageState extends State<CustomersPage> {
     } catch (e) { if (mounted) setState(() => error = 'تعذر تحميل العملاء: $e'); }
     finally { if (mounted) setState(() => loading = false); }
   }
-  Future<void> addCustomer() async {
-    final name = TextEditingController(); final phone = TextEditingController();
-    final email = TextEditingController(); final balance = TextEditingController(text: '0');
+  Future<void> addCustomer({Map<String, dynamic>? customer}) async {
+    final editing = customer != null;
+    final name = TextEditingController(text: customer?['name']?.toString() ?? '');
+    final phone = TextEditingController(text: customer?['phone']?.toString() ?? '');
+    final email = TextEditingController(text: customer?['email']?.toString() ?? '');
+    final address = TextEditingController(text: customer?['address']?.toString() ?? '');
+    final balance = TextEditingController(text: (customer?['opening_balance'] ?? 0).toString());
     final form = GlobalKey<FormState>();
     final saved = await showDialog<bool>(context: context, builder: (ctx) => Directionality(textDirection: TextDirection.rtl, child: AlertDialog(
-      title: const Text('إضافة عميل'),
-      content: SizedBox(width: 420, child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      title: Text(editing ? 'تعديل بيانات العميل' : 'إضافة عميل'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Form(key: form, child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextFormField(controller: name, decoration: const InputDecoration(labelText: 'اسم العميل *'), validator: (v) => (v?.trim().isNotEmpty ?? false) ? null : 'الاسم مطلوب'),
         TextFormField(controller: phone, decoration: const InputDecoration(labelText: 'رقم الهاتف')),
         TextFormField(controller: email, decoration: const InputDecoration(labelText: 'البريد الإلكتروني')),
+        TextFormField(controller: address, decoration: const InputDecoration(labelText: 'عنوان العميل'), maxLines: 2, minLines: 1),
         TextFormField(controller: balance, decoration: const InputDecoration(labelText: 'الرصيد الافتتاحي (+/-)'), keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true), validator: (v) => double.tryParse(v ?? '') != null ? null : 'قيمة غير صحيحة'),
-      ]))),
+      ])))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')), FilledButton(onPressed: () async {
         if (!form.currentState!.validate()) return;
         try {
-          await db.from('customers').insert({'name': name.text.trim(), 'phone': phone.text.trim().isEmpty ? null : phone.text.trim(), 'email': email.text.trim().isEmpty ? null : email.text.trim(), 'opening_balance': double.parse(balance.text.trim())});
+          final values = {'name': name.text.trim(), 'phone': phone.text.trim().isEmpty ? null : phone.text.trim(), 'email': email.text.trim().isEmpty ? null : email.text.trim(), 'address': address.text.trim().isEmpty ? null : address.text.trim(), 'opening_balance': double.parse(balance.text.trim())};
+          if (editing) {
+            await db.from('customers').update(values).eq('id', customer['id']);
+          } else {
+            await db.from('customers').insert(values);
+          }
           if (ctx.mounted) Navigator.pop(ctx, true);
         } catch (e) { if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('تعذر الحفظ: $e'))); }
       }, child: const Text('حفظ'))],
     )));
-    name.dispose(); phone.dispose(); email.dispose(); balance.dispose();
+    name.dispose(); phone.dispose(); email.dispose(); address.dispose(); balance.dispose();
     if (saved == true) await load();
   }
 
@@ -160,12 +170,12 @@ class _CustomersPageState extends State<CustomersPage> {
       return Card(child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.person_outline)),
         title: Text(c['name']?.toString() ?? ''),
-        subtitle: Text('${c['phone'] ?? 'بدون هاتف'} • رصيد افتتاحي: ${formatMoney((c['opening_balance'] as num?) ?? 0)} ج.م\nاضغط لعرض إجمالي المبيعات والأرباح والفواتير'),
+        subtitle: Text('${c['phone'] ?? 'بدون هاتف'} • رصيد افتتاحي: ${formatMoney((c['opening_balance'] as num?) ?? 0)} ج.م\n${c['address'] ?? 'لا يوجد عنوان'}\nاضغط لعرض إجمالي المبيعات والأرباح والفواتير'),
         isThreeLine: true,
-        trailing: FilledButton.tonal(
-          onPressed: () => showCustomerDetails(c),
-          child: const Text('كشف الحساب'),
-        ),
+        trailing: Wrap(spacing: 4, children: [
+          IconButton(tooltip: 'تعديل بيانات العميل', onPressed: () => addCustomer(customer: c), icon: const Icon(Icons.edit_outlined)),
+          FilledButton.tonal(onPressed: () => showCustomerDetails(c), child: const Text('كشف الحساب')),
+        ]),
         onTap: () => showCustomerDetails(c),
       ));
     })),
