@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'money_format.dart';
+import 'purchase_invoice_pdf.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PurchasePage extends StatefulWidget {
@@ -80,10 +81,6 @@ class _PurchasePageState extends State<PurchasePage> {
 
 
   Future<void> editInvoice(Map<String, dynamic> invoice) async {
-    if (invoice['payment_status'] != 'unpaid' || invoice['payment_method'] != 'credit') {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('التعديل متاح حاليًا لفواتير المشتريات الآجلة غير المسددة فقط.')));
-      return;
-    }
     try {
       final raw = await db.from('purchase_invoice_items')
           .select('product_id,quantity,unit_cost,discount_amount,tax_amount,products(name)')
@@ -111,7 +108,7 @@ class _PurchasePageState extends State<PurchasePage> {
                 onChanged: (v) => setDialog(() => selectedWarehouse = v)),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(value: selectedSupplier, isExpanded: true, decoration: const InputDecoration(labelText: 'المورد'),
-                items: suppliers.map((s) => DropdownMenuItem(value: s['id'].toString(), child: Text(s['name'].toString()))).toList(),
+                items: [const DropdownMenuItem<String>(value: null, child: Text('بدون تحديد مورد')), ...suppliers.map((s) => DropdownMenuItem(value: s['id'].toString(), child: Text(s['name'].toString())))],
                 onChanged: (v) => setDialog(() => selectedSupplier = v)),
               const SizedBox(height: 8),
               TextField(controller: supplierInvoiceCtrl, decoration: const InputDecoration(labelText: 'رقم فاتورة المورد')),
@@ -140,19 +137,19 @@ class _PurchasePageState extends State<PurchasePage> {
                 'discount_amount': 0.0, 'tax_amount': 0.0,
               })), icon: const Icon(Icons.add), label: const Text('إضافة صنف')),
               const SizedBox(height: 6),
-              const Text('سيتم الاحتفاظ برقم الفاتورة. التعديل متاح للفواتير الآجلة غير المسددة فقط.', style: TextStyle(fontSize: 12)),
+              const Text('سيتم الاحتفاظ برقم الفاتورة والتحصيلات والمدفوعات المسجلة. لا يمكن تقليل الإجمالي عن المبلغ المدفوع بالفعل.', style: TextStyle(fontSize: 12)),
             ],
           ))),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
             FilledButton(onPressed: () async {
-              if (selectedWarehouse == null || selectedSupplier == null || draft.isEmpty ||
+              if (selectedWarehouse == null || draft.isEmpty ||
                   draft.any((x) => (x['quantity'] as num) <= 0 || (x['unit_cost'] as num) < 0)) {
                 ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('راجع بيانات المورد والأصناف')));
                 return;
               }
               try {
-                await db.rpc('update_unpaid_purchase_invoice', params: {
+                await db.rpc('update_purchase_invoice', params: {
                   'p_invoice_id': invoice['id'], 'p_warehouse_id': selectedWarehouse,
                   'p_supplier_id': selectedSupplier, 'p_supplier_invoice_number': supplierInvoiceCtrl.text.trim(),
                   'p_invoice_date': invoice['invoice_date'], 'p_due_date': invoice['due_date'],
@@ -175,6 +172,66 @@ class _PurchasePageState extends State<PurchasePage> {
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذر فتح التعديل: $e')));
+    }
+  }
+
+  Future<void> showInvoiceDetails(Map<String, dynamic> invoice) async {
+    try {
+      final raw = await db.from('purchase_invoice_items')
+          .select('id,product_id,quantity,unit_cost,discount_amount,tax_amount,line_total,products(name)')
+          .eq('invoice_id', invoice['id']);
+      final lines = List<Map<String, dynamic>>.from(raw);
+      double n(dynamic value) => (value as num?)?.toDouble() ?? 0;
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('تفاصيل فاتورة المشتريات #${invoice['invoice_number']}'),
+          content: SizedBox(width: 560, child: SingleChildScrollView(child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('المورد: ${(invoice['suppliers'] as Map?)?['name'] ?? 'بدون تحديد مورد'}'),
+              Text('المخزن: ${(invoice['warehouses'] as Map?)?['name'] ?? '-'}'),
+              Text('إجمالي الفاتورة: ${money(n(invoice['total']))}'),
+              Text('المدفوع: ${money(n(invoice['paid_total']))}'),
+              Text('المتبقي: ${money((n(invoice['total']) - n(invoice['paid_total'])).clamp(0, double.infinity))}'),
+              const Divider(height: 24),
+              const Text('تفاصيل الأصناف', style: TextStyle(fontWeight: FontWeight.bold)),
+              ...lines.map((line) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(((line['products'] as Map?)?['name'] ?? 'صنف').toString()),
+                subtitle: Text('${formatMoney(n(line['quantity']))} × ${money(n(line['unit_cost']))}'),
+                trailing: Text(money(n(line['line_total']))),
+              )),
+              if ((invoice['notes'] ?? '').toString().trim().isNotEmpty)
+                Text('ملاحظات: ${invoice['notes']}'),
+            ],
+          ))),
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () { Navigator.pop(ctx); editInvoice(invoice); },
+              icon: const Icon(Icons.edit_outlined), label: const Text('تعديل الفاتورة')),
+            OutlinedButton.icon(
+              onPressed: () async {
+                try {
+                  await printPurchaseInvoice(
+                    invoice: {...invoice, 'supplier': invoice['suppliers']},
+                    lines: lines,
+                  );
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('تعذرت طباعة الفاتورة: $e')));
+                }
+              },
+              icon: const Icon(Icons.print_outlined), label: const Text('طباعة PDF')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
+        ),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تحميل تفاصيل الفاتورة: $e')));
     }
   }
 
@@ -276,9 +333,10 @@ class _PurchasePageState extends State<PurchasePage> {
           Text(paymentMethods[i['payment_method']?.toString()] ?? 'غير محدد', style: const TextStyle(fontSize: 12)),
           Text(i['payment_status'] == 'paid' ? 'مدفوعة' : i['payment_status'] == 'partial' ? 'مدفوعة جزئيًا' : 'مستحقات', style: TextStyle(fontSize: 12, color: i['payment_status'] == 'paid' ? Colors.green : Colors.orange)),
         ]),
-        if (i['payment_status'] == 'unpaid' && i['payment_method'] == 'credit') IconButton(tooltip: 'تعديل الفاتورة', onPressed: () => editInvoice(i), icon: const Icon(Icons.edit_outlined)),
+        IconButton(tooltip: 'تعديل الفاتورة', onPressed: () => editInvoice(i), icon: const Icon(Icons.edit_outlined)),
         IconButton(tooltip: 'إلغاء الفاتورة', onPressed: () => voidInvoice(i), icon: const Icon(Icons.delete_outline, color: Colors.red)),
       ]),
+      onTap: () => showInvoiceDetails(i),
     ))),
   ]));
 }
