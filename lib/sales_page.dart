@@ -325,7 +325,7 @@ class _SalesPageState extends State<SalesPage> {
                   if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تعذرت طباعة الفاتورة: $e')));
                 }
               },
-              icon: const Icon(Icons.print_outlined), child: const Text('طباعة PDF'),
+              icon: const Icon(Icons.print_outlined), label: const Text('طباعة PDF'),
             ),
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
           ],
