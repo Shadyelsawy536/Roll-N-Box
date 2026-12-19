@@ -323,20 +323,37 @@ class _PurchasePageState extends State<PurchasePage> {
     Text('آخر فواتير المشتريات', style: Theme.of(context).textTheme.titleLarge),
     const SizedBox(height: 8),
     if (invoices.isEmpty && !loading) const Text('لا توجد فواتير مشتريات حتى الآن.')
-    else ...invoices.map((i) => Card(child: ListTile(
-      leading: const Icon(Icons.receipt_long_outlined),
-      title: Text('فاتورة رقم ${i['invoice_number']}'),
-      subtitle: Text('${(i['suppliers'] as Map?)?['name'] ?? 'بدون مورد'} • ${(i['warehouses'] as Map?)?['name'] ?? ''}'),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(money((i['total'] as num?) ?? 0)),
-          Text(paymentMethods[i['payment_method']?.toString()] ?? 'غير محدد', style: const TextStyle(fontSize: 12)),
-          Text(i['payment_status'] == 'paid' ? 'مدفوعة' : i['payment_status'] == 'partial' ? 'مدفوعة جزئيًا' : 'مستحقات', style: TextStyle(fontSize: 12, color: i['payment_status'] == 'paid' ? Colors.green : Colors.orange)),
-        ]),
-        IconButton(tooltip: 'تعديل الفاتورة', onPressed: () => editInvoice(i), icon: const Icon(Icons.edit_outlined)),
-        IconButton(tooltip: 'إلغاء الفاتورة', onPressed: () => voidInvoice(i), icon: const Icon(Icons.delete_outline, color: Colors.red)),
-      ]),
-      onTap: () => showInvoiceDetails(i),
+    else ...invoices.map((i) => Card(child: Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.receipt_long_outlined),
+          title: Text('فاتورة رقم ${i['invoice_number']}'),
+          subtitle: Text('${(i['suppliers'] as Map?)?['name'] ?? 'بدون مورد'} • ${(i['warehouses'] as Map?)?['name'] ?? ''}'),
+          trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(money((i['total'] as num?) ?? 0)),
+            Text(paymentMethods[i['payment_method']?.toString()] ?? 'غير محدد', style: const TextStyle(fontSize: 12)),
+            Text(i['payment_status'] == 'paid' ? 'مدفوعة' : i['payment_status'] == 'partial' ? 'مدفوعة جزئيًا' : 'مستحقات', style: TextStyle(fontSize: 12, color: i['payment_status'] == 'paid' ? Colors.green : Colors.orange)),
+          ]),
+          onTap: () => showInvoiceDetails(i),
+        ),
+        const Divider(height: 1),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton.icon(
+              onPressed: () => editInvoice(i),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('تعديل الفاتورة'),
+            ),
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: () => voidInvoice(i),
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              label: const Text('إلغاء الفاتورة', style: TextStyle(color: Colors.red)),
+            ),
+          ]),
+        ),
+      ],
     ))),
   ]));
 }
