@@ -392,6 +392,7 @@ class _SalesPageState extends State<SalesPage> {
           Text(money((i['total'] as num?) ?? 0)),
           const Text('عرض التفاصيل', style: TextStyle(fontSize: 11, color: Color(0xFF176B55))),
         ]),
+        IconButton(tooltip: 'تعديل الفاتورة', onPressed: () => editInvoice(i), icon: const Icon(Icons.edit_outlined)),
         IconButton(tooltip: 'إلغاء الفاتورة', onPressed: () => voidInvoice(i), icon: const Icon(Icons.delete_outline, color: Colors.red)),
       ]),
       onTap: () => showInvoiceDetails(i),
