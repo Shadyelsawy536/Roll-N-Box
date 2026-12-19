@@ -57,8 +57,49 @@ class _ReportsPageState extends State<ReportsPage> {
     final now = DateTime.now();
     fromDate = DateTime(now.year, now.month, 1);
     toDate = DateTime(now.year, now.month, now.day);
-    load();
+    _loadInitialPeriod();
     loadParties();
+  }
+
+  Future<void> _loadInitialPeriod() async {
+    try {
+      final results = await Future.wait<dynamic>([
+        db.from('expenses').select('expense_date').order('expense_date').limit(1),
+        db.from('sales_invoices').select('invoice_date').eq('status', 'posted').order('invoice_date').limit(1),
+        db.from('purchase_invoices').select('invoice_date').eq('status', 'posted').order('invoice_date').limit(1),
+        db.from('sales_returns').select('return_date').eq('status', 'posted').order('return_date').limit(1),
+        db.from('purchase_returns').select('return_date').eq('status', 'posted').order('return_date').limit(1),
+      ]);
+      final dates = <DateTime>[];
+      void collectDate(dynamic value) {
+        final parsed = DateTime.tryParse(value?.toString() ?? '');
+        if (parsed != null) dates.add(parsed);
+      }
+      for (final row in results[0] as List) {
+        collectDate(row['expense_date']);
+      }
+      for (final row in results[1] as List) {
+        collectDate(row['invoice_date']);
+      }
+      for (final row in results[2] as List) {
+        collectDate(row['invoice_date']);
+      }
+      for (final row in results[3] as List) {
+        collectDate(row['return_date']);
+      }
+      for (final row in results[4] as List) {
+        collectDate(row['return_date']);
+      }
+      if (dates.isNotEmpty && mounted) {
+        dates.sort();
+        setState(() {
+          fromDate = DateTime(dates.first.year, dates.first.month, dates.first.day);
+        });
+      }
+    } catch (_) {
+      // Keep the current-month fallback if the earliest activity cannot be read.
+    }
+    await load();
   }
 
   String dateText(DateTime date) =>
