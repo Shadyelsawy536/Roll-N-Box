@@ -184,7 +184,8 @@ class _CashboxPageState extends State<CashboxPage> {
     String customerId = unpaidSalesInvoices.first['customer_id'].toString();
     List<Map<String, dynamic>> customerInvoices() => unpaidSalesInvoices.where((i) => i['customer_id'].toString() == customerId).toList();
     String? invoiceId = customerInvoices().isEmpty ? null : customerInvoices().first['id'].toString();
-    double remaining(Map<String, dynamic> invoice) => (((invoice['total'] as num?)?.toDouble() ?? 0) - ((invoice['paid_total'] as num?)?.toDouble() ?? 0)).clamp(0, double.infinity).toDouble();
+    double remaining(Map<String, dynamic> invoice) { final totalCents = (((invoice['total'] as num?)?.toDouble() ?? 0) * 100).round(); final paidCents = (((invoice['paid_total'] as num?)?.toDouble() ?? 0) * 100).round(); return (totalCents - paidCents).clamp(0, 1 << 62) / 100.0; }
+    bool exceedsRemaining(double entered, Map<String, dynamic> invoice) => (entered * 100).round() > (remaining(invoice) * 100).round();
     final amount = TextEditingController(text: invoiceId == null ? '' : remaining(customerInvoices().first).toStringAsFixed(2));
     final notes = TextEditingController();
     String cashboxId = cashboxes.first['cashbox_id'].toString();
@@ -208,7 +209,7 @@ class _CashboxPageState extends State<CashboxPage> {
             onChanged: (v) { setDialog(() { invoiceId = v; final found = customerInvoices().where((i) => i['id'].toString() == v); amount.text = found.isEmpty ? '' : remaining(found.first).toStringAsFixed(2); }); },
           ),
           const SizedBox(height: 10),
-          TextFormField(controller: amount, decoration: const InputDecoration(labelText: 'مبلغ التحصيل *'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) { final n = double.tryParse(v ?? ''); if (n == null || n <= 0) return 'أدخل مبلغًا أكبر من صفر'; final found = customerInvoices().where((i) => i['id'].toString() == invoiceId); if (found.isEmpty) return 'اختار فاتورة مستحقة'; if (n > remaining(found.first)) return 'المبلغ أكبر من المتبقي على الفاتورة'; return null; }),
+          TextFormField(controller: amount, decoration: const InputDecoration(labelText: 'مبلغ التحصيل *'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) { final n = double.tryParse(v ?? ''); if (n == null || n <= 0) return 'أدخل مبلغًا أكبر من صفر'; final found = customerInvoices().where((i) => i['id'].toString() == invoiceId); if (found.isEmpty) return 'اختار فاتورة مستحقة'; if (exceedsRemaining(n, found.first)) return 'المبلغ أكبر من المتبقي على الفاتورة'; return null; }),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(value: cashboxId, isExpanded: true, decoration: const InputDecoration(labelText: 'الخزينة المستقبلة *'), items: cashboxes.map((c) => DropdownMenuItem(value: c['cashbox_id'].toString(), child: Text(c['name'].toString()))).toList(), onChanged: (v) { if (v != null) setDialog(() => cashboxId = v); }),
           const SizedBox(height: 10),
@@ -274,7 +275,8 @@ class _CashboxPageState extends State<CashboxPage> {
     String supplierId = unpaidPurchaseInvoices.first['supplier_id'].toString();
     List<Map<String, dynamic>> supplierInvoices() => unpaidPurchaseInvoices.where((i) => i['supplier_id'].toString() == supplierId).toList();
     String? invoiceId = supplierInvoices().isEmpty ? null : supplierInvoices().first['id'].toString();
-    double remaining(Map<String, dynamic> invoice) => (((invoice['total'] as num?)?.toDouble() ?? 0) - ((invoice['paid_total'] as num?)?.toDouble() ?? 0)).clamp(0, double.infinity).toDouble();
+    double remaining(Map<String, dynamic> invoice) { final totalCents = (((invoice['total'] as num?)?.toDouble() ?? 0) * 100).round(); final paidCents = (((invoice['paid_total'] as num?)?.toDouble() ?? 0) * 100).round(); return (totalCents - paidCents).clamp(0, 1 << 62) / 100.0; }
+    bool exceedsRemaining(double entered, Map<String, dynamic> invoice) => (entered * 100).round() > (remaining(invoice) * 100).round();
     final amount = TextEditingController(text: invoiceId == null ? '' : remaining(supplierInvoices().first).toStringAsFixed(2));
     final notes = TextEditingController();
     String cashboxId = cashboxes.first['cashbox_id'].toString();
@@ -298,7 +300,7 @@ class _CashboxPageState extends State<CashboxPage> {
             onChanged: (v) { setDialog(() { invoiceId = v; final found = supplierInvoices().where((i) => i['id'].toString() == v); amount.text = found.isEmpty ? '' : remaining(found.first).toStringAsFixed(2); }); },
           ),
           const SizedBox(height: 10),
-          TextFormField(controller: amount, decoration: const InputDecoration(labelText: 'مبلغ السداد *'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) { final n = double.tryParse(v ?? ''); if (n == null || n <= 0) return 'أدخل مبلغًا أكبر من صفر'; final found = supplierInvoices().where((i) => i['id'].toString() == invoiceId); if (found.isEmpty) return 'اختار فاتورة مستحقة'; if (n > remaining(found.first)) return 'المبلغ أكبر من المتبقي على الفاتورة'; return null; }),
+          TextFormField(controller: amount, decoration: const InputDecoration(labelText: 'مبلغ السداد *'), keyboardType: const TextInputType.numberWithOptions(decimal: true), validator: (v) { final n = double.tryParse(v ?? ''); if (n == null || n <= 0) return 'أدخل مبلغًا أكبر من صفر'; final found = supplierInvoices().where((i) => i['id'].toString() == invoiceId); if (found.isEmpty) return 'اختار فاتورة مستحقة'; if (exceedsRemaining(n, found.first)) return 'المبلغ أكبر من المتبقي على الفاتورة'; return null; }),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(value: cashboxId, isExpanded: true, decoration: const InputDecoration(labelText: 'الخزينة *'), items: cashboxes.map((c) => DropdownMenuItem(value: c['cashbox_id'].toString(), child: Text(c['name'].toString()))).toList(), onChanged: (v) { if (v != null) setDialog(() => cashboxId = v); }),
           const SizedBox(height: 10),
