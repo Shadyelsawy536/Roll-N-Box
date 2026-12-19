@@ -259,6 +259,10 @@ class _CashboxPageState extends State<CashboxPage> {
   }
 
   Future<void> addSupplierPayment() async {
+    // Refresh the invoice balances immediately before opening the payment form.
+    // The cashbox screen can stay mounted while a purchase invoice is edited.
+    await load();
+    if (!mounted) return;
     if (cashboxes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أنشئ خزينة أولًا لتسجيل سداد المورد')));
       return;
