@@ -62,44 +62,37 @@ class _ReportsPageState extends State<ReportsPage> {
   }
 
   Future<void> _loadInitialPeriod() async {
-    try {
-      final results = await Future.wait<dynamic>([
-        db.from('expenses').select('expense_date').order('expense_date').limit(1),
-        db.from('sales_invoices').select('invoice_date').eq('status', 'posted').order('invoice_date').limit(1),
-        db.from('purchase_invoices').select('invoice_date').eq('status', 'posted').order('invoice_date').limit(1),
-        db.from('sales_returns').select('return_date').eq('status', 'posted').order('return_date').limit(1),
-        db.from('purchase_returns').select('return_date').eq('status', 'posted').order('return_date').limit(1),
-      ]);
-      final dates = <DateTime>[];
-      void collectDate(dynamic value) {
-        final parsed = DateTime.tryParse(value?.toString() ?? '');
-        if (parsed != null) dates.add(parsed);
+    // Read each source independently: one unavailable/empty optional returns
+    // table must not prevent the expense date from setting the report range.
+    final dates = <DateTime>[];
+    Future<void> addEarliest(String table, String column, {bool postedOnly = false}) async {
+      try {
+        var query = db.from(table).select(column);
+        if (postedOnly) query = query.eq('status', 'posted');
+        final rows = await query.order(column).limit(1);
+        if (rows.isNotEmpty) {
+          final parsed = DateTime.tryParse(rows.first[column]?.toString() ?? '');
+          if (parsed != null) dates.add(parsed);
+        }
+      } catch (_) {
+        // Continue with other sources; an optional source must not hide expenses.
       }
-      for (final row in results[0] as List) {
-        collectDate(row['expense_date']);
-      }
-      for (final row in results[1] as List) {
-        collectDate(row['invoice_date']);
-      }
-      for (final row in results[2] as List) {
-        collectDate(row['invoice_date']);
-      }
-      for (final row in results[3] as List) {
-        collectDate(row['return_date']);
-      }
-      for (final row in results[4] as List) {
-        collectDate(row['return_date']);
-      }
-      if (dates.isNotEmpty && mounted) {
-        dates.sort();
-        setState(() {
-          fromDate = DateTime(dates.first.year, dates.first.month, dates.first.day);
-        });
-      }
-    } catch (_) {
-      // Keep the current-month fallback if the earliest activity cannot be read.
+    }
+
+    await addEarliest('expenses', 'expense_date');
+    await addEarliest('sales_invoices', 'invoice_date', postedOnly: true);
+    await addEarliest('purchase_invoices', 'invoice_date', postedOnly: true);
+    await addEarliest('sales_returns', 'return_date', postedOnly: true);
+    await addEarliest('purchase_returns', 'return_date', postedOnly: true);
+
+    if (dates.isNotEmpty && mounted) {
+      dates.sort();
+      setState(() {
+        fromDate = DateTime(dates.first.year, dates.first.month, dates.first.day);
+      });
     }
     await load();
+    await loadStatement();
   }
 
   String dateText(DateTime date) =>
