@@ -497,6 +497,45 @@ class _HomePageState extends State<HomePage> {
     _Module('الشيكات والأقساط', 'إدارة الاستحقاقات والتحصيل والسداد', Icons.event_repeat),
   ];
 
+  Widget _scrollPage(Widget child) => SingleChildScrollView(
+        primary: true,
+        physics: const ClampingScrollPhysics(),
+        child: child,
+      );
+
+  Widget _buildModulePage() {
+    switch (_index) {
+      case 0: return _scrollPage(const DashboardPage());
+      case 1: return const ProductsPage();
+      case 2: return const SalesPage();
+      case 3: return const PurchasePage();
+      case 4: return const CustomersPage();
+      case 5: return const SuppliersPage();
+      case 6: return _scrollPage(const CashboxPage());
+      case 7: return _scrollPage(const ReportsPage());
+      case 8: return _scrollPage(const StockCountPage());
+      case 9: return const SettingsPage();
+      case 10:
+        return _scrollPage(Card(child: Column(children: [
+          _MoreMenuTile(icon: Icons.point_of_sale_outlined, title: 'فواتير المبيعات', subtitle: 'إنشاء ومراجعة فواتير البيع', onTap: () => setState(() => _index = 2)),
+          _MoreMenuTile(icon: Icons.local_shipping_outlined, title: 'الموردون', subtitle: 'بيانات الموردين وأرصدتهم', onTap: () => setState(() => _index = 5)),
+          _MoreMenuTile(icon: Icons.account_balance_wallet_outlined, title: 'الخزينة والمصروفات', subtitle: 'حركة النقدية والمصروفات', onTap: () => setState(() => _index = 6)),
+          _MoreMenuTile(icon: Icons.bar_chart_outlined, title: 'التقارير', subtitle: 'تقارير المبيعات والمخزون', onTap: () => setState(() => _index = 7)),
+          _MoreMenuTile(icon: Icons.fact_check_outlined, title: 'الجرد الفعلي', subtitle: 'عدّ المخزون وتسوية الفروق', onTap: () => setState(() => _index = 8)),
+          _MoreMenuTile(icon: Icons.assignment_return_outlined, title: 'المرتجعات', subtitle: 'مرتجعات المبيعات والمشتريات', onTap: () => setState(() => _index = 11)),
+          _MoreMenuTile(icon: Icons.request_quote_outlined, title: 'عروض الأسعار', subtitle: 'إنشاء عرض وتحويله لفاتورة بيع', onTap: () => setState(() => _index = 12)),
+          _MoreMenuTile(icon: Icons.swap_horiz, title: 'تحويل المخزون', subtitle: 'نقل أصناف بين المخازن بأمان', onTap: () => setState(() => _index = 13)),
+          _MoreMenuTile(icon: Icons.event_repeat, title: 'الشيكات والأقساط', subtitle: 'تسجيل الشيكات وجداول الأقساط والسداد', onTap: () => setState(() => _index = 14)),
+          _MoreMenuTile(icon: Icons.settings_outlined, title: 'الإعدادات', subtitle: 'بيانات النشاط والمخازن', onTap: () => setState(() => _index = 9)),
+        ])));
+      case 11: return _scrollPage(const ReturnsPage());
+      case 12: return _scrollPage(const CommercialOperationsPage(initialTab: 0));
+      case 13: return _scrollPage(const CommercialOperationsPage(initialTab: 1));
+      case 14: return _scrollPage(const FinancialObligationsPage());
+      default: return const SizedBox.shrink();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
@@ -523,90 +562,31 @@ class _HomePageState extends State<HomePage> {
                 selectedIndex: _index,
                 onDestinationSelected: (value) => setState(() => _index = value),
                 labelType: NavigationRailLabelType.all,
-                destinations: _modules
-                    .map((m) => NavigationRailDestination(
-                          icon: Icon(m.icon),
-                          label: Text(m.title),
-                        ))
-                    .toList(),
+                destinations: _modules.map((m) => NavigationRailDestination(
+                  icon: Icon(m.icon), label: Text(m.title),
+                )).toList(),
               ),
             Expanded(
-              child: ListView(
-                padding: EdgeInsets.all(wide ? 28 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(selected.title,
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                          )),
-                  const SizedBox(height: 6),
-                  Text(selected.description),
-                  const SizedBox(height: 22),
-                  if (_index == 0)
-                    const DashboardPage()
-                  else if (_index == 1)
-                    const ProductsPage()
-                  else if (_index == 2)
-                    const SalesPage()
-                  else if (_index == 3)
-                    const PurchasePage()
-                  else if (_index == 4)
-                    const CustomersPage()
-                  else if (_index == 5)
-                    const SuppliersPage()
-                  else if (_index == 6)
-                    const CashboxPage()
-                  else if (_index == 7)
-                    const ReportsPage()
-                  else if (_index == 8)
-                    const StockCountPage()
-                  else if (_index == 9)
-                    const SettingsPage()
-                  else if (_index == 11)
-                    const ReturnsPage()
-                  else if (_index == 12)
-                    const CommercialOperationsPage(initialTab: 0)
-                  else if (_index == 13)
-                    const CommercialOperationsPage(initialTab: 1)
-                  else if (_index == 14)
-                    const FinancialObligationsPage()
-                  else if (_index == 10)
-                    Card(
-                      child: Column(
-                        children: [
-                          _MoreMenuTile(icon: Icons.point_of_sale_outlined, title: 'فواتير المبيعات', subtitle: 'إنشاء ومراجعة فواتير البيع', onTap: () => setState(() => _index = 2)),
-                          _MoreMenuTile(icon: Icons.local_shipping_outlined, title: 'الموردون', subtitle: 'بيانات الموردين وأرصدتهم', onTap: () => setState(() => _index = 5)),
-                          _MoreMenuTile(icon: Icons.account_balance_wallet_outlined, title: 'الخزينة والمصروفات', subtitle: 'حركة النقدية والمصروفات', onTap: () => setState(() => _index = 6)),
-                          _MoreMenuTile(icon: Icons.bar_chart_outlined, title: 'التقارير', subtitle: 'تقارير المبيعات والمخزون', onTap: () => setState(() => _index = 7)),
-                          _MoreMenuTile(icon: Icons.fact_check_outlined, title: 'الجرد الفعلي', subtitle: 'عدّ المخزون وتسوية الفروق', onTap: () => setState(() => _index = 8)),
-                          _MoreMenuTile(icon: Icons.assignment_return_outlined, title: 'المرتجعات', subtitle: 'مرتجعات المبيعات والمشتريات', onTap: () => setState(() => _index = 11)),
-                          _MoreMenuTile(icon: Icons.request_quote_outlined, title: 'عروض الأسعار', subtitle: 'إنشاء عرض وتحويله لفاتورة بيع', onTap: () => setState(() => _index = 12)),
-                          _MoreMenuTile(icon: Icons.swap_horiz, title: 'تحويل المخزون', subtitle: 'نقل أصناف بين المخازن بأمان', onTap: () => setState(() => _index = 13)),
-                          _MoreMenuTile(icon: Icons.event_repeat, title: 'الشيكات والأقساط', subtitle: 'تسجيل الشيكات وجداول الأقساط والسداد', onTap: () => setState(() => _index = 14)),
-                          _MoreMenuTile(icon: Icons.settings_outlined, title: 'الإعدادات', subtitle: 'بيانات النشاط والمخازن', onTap: () => setState(() => _index = 9)),
-                        ],
-                      ),
-                    )
-                  else
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          children: [
-                            Icon(selected.icon, size: 44,
-                                color: Theme.of(context).colorScheme.primary),
-                            const SizedBox(height: 12),
-                            Text('قسم ${selected.title}',
-                                style: Theme.of(context).textTheme.titleLarge),
-                            const SizedBox(height: 8),
-                            const Text(
-                              'تم تجهيز مدخل القسم. سيتم تنفيذ الشاشة وربطها '
-                              'بقاعدة البيانات في المراحل التالية.',
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
-                        ),
-                      ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(wide ? 28 : 16, wide ? 28 : 16, wide ? 28 : 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(selected.title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 6),
+                        Text(selected.description),
+                      ],
                     ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(wide ? 28 : 16, 0, wide ? 28 : 16, 12),
+                      child: _buildModulePage(),
+                    ),
+                  ),
                 ],
               ),
             ),
