@@ -157,10 +157,6 @@ class _SalesPageState extends State<SalesPage> {
 
 
   Future<void> editInvoice(Map<String, dynamic> invoice) async {
-    if ((invoice['paid_total'] as num? ?? 0) > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لا يمكن تعديل فاتورة عليها تحصيلات. سوّي التحصيلات أولاً.')));
-      return;
-    }
     try {
       final raw = await db.from('sales_invoice_items')
           .select('product_id,quantity,unit_price,discount_amount,tax_amount,products(name)')
@@ -196,6 +192,8 @@ class _SalesPageState extends State<SalesPage> {
               const SizedBox(height: 8),
               TextFormField(controller: shippingCtrl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'الشحن')),
               const Divider(height: 24),
+              const Text('سيتم الحفاظ على التحصيلات المسجلة. لا يمكن تقليل إجمالي الفاتورة عن المبلغ المحصل بالفعل.', style: TextStyle(fontSize: 12)),
+              const SizedBox(height: 8),
               ...draft.asMap().entries.map((entry) {
                 final index = entry.key, line = entry.value;
                 return Card(child: Padding(padding: const EdgeInsets.all(8), child: Column(children: [
@@ -229,7 +227,7 @@ class _SalesPageState extends State<SalesPage> {
                 return;
               }
               try {
-                await db.rpc('update_unpaid_sales_invoice', params: {
+                await db.rpc('update_sales_invoice', params: {
                   'p_invoice_id': invoice['id'], 'p_warehouse_id': selectedWarehouse,
                   'p_customer_id': selectedCustomer, 'p_invoice_date': invoice['invoice_date'],
                   'p_due_date': invoice['due_date'], 'p_notes': notesCtrl.text.trim(),
@@ -315,8 +313,7 @@ class _SalesPageState extends State<SalesPage> {
             ],
           ))),
           actions: [
-            if ((invoice['paid_total'] as num? ?? 0) == 0)
-              OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); editInvoice(invoice); }, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل الفاتورة')),
+            OutlinedButton.icon(onPressed: () { Navigator.pop(ctx); editInvoice(invoice); }, icon: const Icon(Icons.edit_outlined), label: const Text('تعديل الفاتورة')),
             OutlinedButton.icon(
               onPressed: () async {
                 try {
