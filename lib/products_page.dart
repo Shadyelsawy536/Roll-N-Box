@@ -112,8 +112,8 @@ class _ProductsPageState extends State<ProductsPage> {
   @override
   Widget build(BuildContext context) {
     final rows = _filtered;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
         Wrap(
           spacing: 12,
@@ -146,9 +146,9 @@ class _ProductsPageState extends State<ProductsPage> {
         ]),
         const SizedBox(height: 12),
         if (_loading)
-          const Expanded(child: Center(child: CircularProgressIndicator()))
+          const SizedBox(height: 220, child: Center(child: CircularProgressIndicator()))
         else if (_error != null)
-          Expanded(child: Center(child: Padding(
+          Padding(
             padding: const EdgeInsets.all(20),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off_outlined, size: 42),
@@ -157,60 +157,57 @@ class _ProductsPageState extends State<ProductsPage> {
               const SizedBox(height: 12),
               FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
             ]),
-          )))
+          )
         else if (rows.isEmpty)
-          const Expanded(child: Center(child: Text('لا توجد أصناف بعد. اضغط «إضافة صنف» للبدء.')))
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: Text('لا توجد أصناف بعد. اضغط «إضافة صنف» للبدء.')),
+          )
         else
-          Expanded(
-            child: ListView.separated(
-              itemCount: rows.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final p = rows[index];
-                return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
+          ...rows.map((p) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      child: Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircleAvatar(
-                          backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                          child: Icon(Icons.inventory_2_outlined, color: Theme.of(context).colorScheme.primary),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                            if ((p['internal_code']?.toString() ?? '').isNotEmpty)
-                              Text('الكود: ${p['internal_code']}', style: Theme.of(context).textTheme.bodySmall),
-                            const SizedBox(height: 5),
-                            Wrap(spacing: 14, runSpacing: 4, children: [
-                              Text('بيع: ${_money(p['sale_price'])}'),
-                              Text('تكلفة: ${_money(p['cost_price'])}'),
-                              Text('حد التنبيه: ${p['minimum_stock']}'),
-                            ]),
-                            if (p['is_active'] != true)
-                              const Text('غير نشط', style: TextStyle(color: Colors.deepOrange)),
-                          ],
-                        )),
-                        PopupMenuButton<String>(
-                          tooltip: 'إجراءات الصنف',
-                          onSelected: (v) {
-                            if (v == 'edit') _edit(p);
-                            if (v == 'delete') _delete(p);
-                          },
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(value: 'edit', child: Text('تعديل')),
-                            PopupMenuItem(value: 'delete', child: Text('حذف')),
-                          ],
-                        ),
+                        Text(p['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        if ((p['internal_code']?.toString() ?? '').isNotEmpty)
+                          Text('الكود: ${p['internal_code']}', style: Theme.of(context).textTheme.bodySmall),
+                        const SizedBox(height: 5),
+                        Wrap(spacing: 14, runSpacing: 4, children: [
+                          Text('بيع: ${_money(p['sale_price'])}'),
+                          Text('تكلفة: ${_money(p['cost_price'])}'),
+                          Text('حد التنبيه: ${p['minimum_stock']}'),
+                        ]),
+                        if (p['is_active'] != true)
+                          const Text('غير نشط', style: TextStyle(color: Colors.deepOrange)),
+                      ],
+                    )),
+                    PopupMenuButton<String>(
+                      tooltip: 'إجراءات الصنف',
+                      onSelected: (v) {
+                        if (v == 'edit') _edit(p);
+                        if (v == 'delete') _delete(p);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'edit', child: Text('تعديل')),
+                        PopupMenuItem(value: 'delete', child: Text('حذف')),
                       ],
                     ),
-                  ),
-                );
-              },
+                  ],
+                ),
+              ),
             ),
-          ),
+          )),
         if (!_loading && _error == null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
