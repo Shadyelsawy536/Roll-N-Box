@@ -35,6 +35,7 @@ class _ReportsPageState extends State<ReportsPage> {
   int lowStockRows = 0;
   double grossProfit = 0;
   double salesRevenueExTax = 0;
+  double salesWithoutShipping = 0;
   double costOfGoodsSold = 0;
   double returnedRevenueExTax = 0;
   double returnedCost = 0;
@@ -279,7 +280,7 @@ class _ReportsPageState extends State<ReportsPage> {
       final endIso = end.toUtc().toIso8601String();
       final results = await Future.wait([
         db.from('sales_invoices')
-            .select('id,invoice_number,invoice_date,total,paid_total,payment_status,customer_id')
+            .select('id,invoice_number,invoice_date,total,shipping_amount,paid_total,payment_status,customer_id')
             .eq('status', 'posted')
             .gte('invoice_date', startIso).lt('invoice_date', endIso)
             .order('invoice_date', ascending: false).limit(1000),
@@ -303,6 +304,8 @@ class _ReportsPageState extends State<ReportsPage> {
       ]);
       final salesRows = List<Map<String, dynamic>>.from(results[0]);
       final purchaseRows = List<Map<String, dynamic>>.from(results[1]);
+      final salesWithoutShippingTotal = salesRows.fold<double>(0, (total, row) =>
+          total + (number(row['total']) - number(row['shipping_amount'])));
       final expenseRows = List<Map<String, dynamic>>.from(results[2]);
       final balances = List<Map<String, dynamic>>.from(results[3]);
       final productRows = List<Map<String, dynamic>>.from(results[4]);
@@ -418,6 +421,7 @@ class _ReportsPageState extends State<ReportsPage> {
         lowStockRows = lowRows;
         grossProfit = profit;
         salesRevenueExTax = revenueExTax;
+        salesWithoutShipping = salesWithoutShippingTotal;
         costOfGoodsSold = cogs;
         returnedRevenueExTax = returnedRevenue;
         returnedCost = cogsReturned;
@@ -667,8 +671,8 @@ class _ReportsPageState extends State<ReportsPage> {
         mainAxisSpacing: 12, crossAxisSpacing: 12,
         childAspectRatio: columns == 1 ? 1.9 : 1.55,
         children: [
-          summary('إجمالي المبيعات', revenue, Icons.trending_up, const Color(0xFF176B55), note: '${sales.length} فاتورة مرحلة، شامل الضريبة'),
-          summary('المبيعات بدون الضريبة', salesRevenueExTax, Icons.receipt_long_outlined, const Color(0xFF2477C8), note: 'بعد خصم خصومات الفواتير'),
+          summary('إجمالي المبيعات بالشحن', revenue, Icons.trending_up, const Color(0xFF176B55), note: '${sales.length} فاتورة مرحلة، شامل الضريبة والشحن'),
+          summary('المبيعات بدون شحن', salesWithoutShipping, Icons.receipt_long_outlined, const Color(0xFF2477C8), note: 'إجمالي الفواتير بعد استبعاد الشحن، شامل الضريبة'),
           summary('تكلفة البضاعة المباعة', costOfGoodsSold, Icons.inventory_2_outlined, const Color(0xFF7C56B3), note: 'تكلفة الأصناف وقت البيع'),
           summary('مرتجعات المبيعات', salesReturnsTotal, Icons.assignment_return_outlined, const Color(0xFFC15B36), note: '${salesReturns.length} مرتجع في الفترة، شامل الضريبة'),
           summary('قيمة المبيعات المرتجعة بدون الضريبة', returnedRevenueExTax, Icons.keyboard_return_outlined, const Color(0xFFC15B36), note: 'بعد توزيع الخصم الأصلي على الكمية المرتجعة'),
