@@ -105,8 +105,8 @@ class _SalesPageState extends State<SalesPage> {
     if (warehouseId == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أنشئ مخزنًا أولًا من الإعدادات'))); return; }
     if (items.isEmpty) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أضف صنفًا واحدًا على الأقل'))); return; }
     final amount = paidAmount;
-    if (double.tryParse(shipping.text.trim()) == null || shippingAmount < 0 || double.tryParse(paid.text.trim()) == null || amount < 0 || amount > total || (paymentMethod == 'credit' && amount > 0)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ التحصيل يجب أن يكون بين صفر وإجمالي الفاتورة'))); return;
+    if (double.tryParse(shipping.text.trim()) == null || shippingAmount < 0 || amount < 0 || amount > total || (paymentMethod == 'credit' && amount > 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('مبلغ التحصيل أكبر من إجمالي الفاتورة. اكتب صفر إذا لم يتم تحصيل أي مبلغ.'))); return;
     }
     if (amount > 0 && cashboxId == null) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('أنشئ خزينة من الإعدادات قبل تسجيل التحصيل'))); return; }
     setState(() => saving = true);
